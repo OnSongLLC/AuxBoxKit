@@ -18,7 +18,7 @@ audio, video, MIDI and power, and the AuxBox adds:
 | Part | What it does |
 |---|---|
 | **USB-C host port** | The one cable to the device (USB 3): audio, MIDI, video and charging together. |
-| **Power Delivery** | With a USB-C charger plugged into the AuxBox, the device charges at up to 60 W through that same cable. Without one, the AuxBox runs from the device. |
+| **Charging** | USB-C port with fast-charging up to 60 watts. Without a charger plugged in, the AuxBox runs from the device. |
 | **HDMI output** | 4K at 60 Hz: the device's external display, for lyrics, charts or a confidence monitor. |
 | **Stereo XLR outputs** | Two channels, left and right: balanced, +4 dBu, with ground lift. Calibrated level presets set how hot they run. |
 | **Instrument input** | One 1/4" jack for an instrument, line source or microphone, with adjustable gain. |
