@@ -80,7 +80,7 @@ In Xcode, choose **File → Add Package Dependencies…**, enter `https://github
 **AuxBoxKit** product to your app target. In a `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/OnSongLLC/AuxBoxKit", from: "1.1.0")
+.package(url: "https://github.com/OnSongLLC/AuxBoxKit", from: "1.2.0")
 ```
 
 - **Platforms:** iOS / iPadOS 14, Mac Catalyst 14, macOS 11.
@@ -106,7 +106,7 @@ dependencyResolutionManagement {
 }
 
 // app/build.gradle.kts
-dependencies { implementation("com.onsongapp:auxboxkit:1.1.0") }
+dependencies { implementation("com.onsongapp:auxboxkit:1.2.0") }
 ```
 
 - **Requirements:** minSdk 26. No third-party dependencies: `android.media.midi`, `android.hardware.usb` and `org.json`.
@@ -191,12 +191,11 @@ details. It provides:
 **`AuxBoxDevice`** is one unit.
 
 - **What it is:** `identity`, `serial`, `firmwareVersion`, `revision` / `hardwareRevision`, `capabilities`, `footswitch`.
-- **Its state:** `isConnected`, `lastSeen`, `canChangeSettings`, and `settings`, which holds the last value read or
-  written for each key.
-- **What you can ask of it:** `send`, `get`, `list`, `set`, `resetToFactoryDefaults`, `setBothWait`, `refresh`,
-  `updateFirmware` and `fetchProductInfo`.
-- **When it changes:** it posts `AuxBoxDevice.didChangeNotification`. When a setting changed, its
-  `userInfo[AuxBoxDevice.settingKey]` names which one.
+- **Its state:** `isConnected`, `lastSeen` and `canChangeSettings`.
+- **Its settings:** `value(for:)`, `options(for:)`, `setValue(_:for:)` and `observe(_:)`, by the keys in
+  `AuxBoxSetting` (see [the next section](#4-settings)).
+- **What else you can ask of it:** `resetToFactoryDefaults`, `refresh` and `updateFirmware`.
+- **When anything about it changes:** it posts `AuxBoxDevice.didChangeNotification`.
 
 **`AuxBoxPress`** is one switch going down or up. It has:
 
@@ -236,51 +235,40 @@ so ordinary keyboards are left alone. AuxBoxKit also watches the AuxBox's keys t
 
 ---
 
-## 4. Reading and changing settings
+## 4. Settings
 
-```swift
-device.get("output")  { reply, error in … }                       // the current value
-device.list("output") { reply, error in … }                       // the choices, and which is current
-device.set("output", values: ["id": "line"]) { reply, error in … } // change it: applied at once and saved
-```
+Settings are key-value pairs. The keys are in `AuxBoxSetting`:
 
-Each completion runs on the main queue with the AuxBox's reply, or an error:
-
-| The AuxBox… | `reply` | `error` |
+| Key | Value | What it is |
 |---|---|---|
-| did it | the reply | `nil` |
-| refused | `nil` | `AuxBoxError.device(code:message:)` |
-| didn't answer within 2 seconds | `nil` | `AuxBoxError.timeout` |
-| isn't connected, or disconnected while waiting | `nil` | `AuxBoxError.notConnected` |
+| `output` | `String`: an option id | The XLR outputs' level preset: `pro` (+7 dBu), `line` (+2 dBu, default), `consumer` (−10 dBV), `mic` (−20 dBu), `custom` |
+| `outputLevel` | `Double`, dBu | The outputs' level. Setting it selects `custom`. |
+| `input` | `String`: an option id | The input's gain preset: `hot` (−6 dB), `line` (0 dB, default), `passive` (+6 dB), `mic` (+27 dB), `custom` |
+| `inputGain` | `Double`, dB | The input's gain, −20 to +40 in 0.5 dB steps. Setting it selects `custom`. |
+| `footswitchMode` | `String` | `sysex` (default), `midi` or `hid`. Changing it restarts the AuxBox. |
+| `midiChannel` | `Int`, 1–16 | MIDI mode's channel. Setting it selects MIDI mode. |
+| `midiControllers` | `[Int]`, `[left, right, both]` | MIDI mode's controller numbers. Setting them selects MIDI mode. |
+| `keys` | `[String]`, `[left, right, both]` | Keyboard mode's keys, as option ids. Setting them selects Keyboard mode. |
+| `bothWait` | `Int`, 0–250 ms | How long a lone press waits for the other switch (firmware 1.8+). |
 
-Errors have a `localizedDescription` you can show. You can call these several times in a row: they run in order.
+AuxBoxKit reads every setting when a unit connects, so values are there when you need them:
 
-**Your screens stay current.** After any change, whoever made it, `device.settings` holds the new value and the
-device posts `AuxBoxDevice.didChangeNotification`, with the setting's key in `userInfo[AuxBoxDevice.settingKey]`.
-
-### Examples
-
-These replies come from an AuxBox running firmware 1.8.
-
-**Read a setting**
 ```swift
-device.get("output") { reply, error in
-    let output = reply?["output"] as? [String: Any]
-    print(output?["label"] ?? "?")          // "Line Input (+2 dBu)"
-    print(output?["id"] ?? "?")             // "line"
-}
+let preset = device.value(for: AuxBoxSetting.output) as? String          // "line"
+let level  = device.value(for: AuxBoxSetting.outputLevel) as? Double     // 2.0
 ```
 
-**List the choices.** Build your picker from this, never from hard-coded levels: the firmware owns the options and
-their labels.
+`value(for:)` is `nil` until the unit has been read, and for settings its firmware doesn't have.
+
+### The choices
+
+`output`, `input`, `footswitchMode` and `keys` have a list of choices. Build your pickers from it, never from
+hard-coded levels: the firmware owns the options and their labels.
+
 ```swift
-device.list("input") { reply, error in
-    guard let options = reply?["options"] as? [[String: Any]],
-          let current = reply?["current"] as? String else { return }
-    for option in options {
-        let id = option["id"] as! String
-        print(id == current ? "✓" : " ", option["label"] ?? id)
-    }
+for option in device.options(for: AuxBoxSetting.input) {
+    let current = option.id == device.value(for: AuxBoxSetting.input) as? String
+    print(current ? "✓" : " ", option.label)
 }
 //   Hot Instrument / Pro Line (-6 dB)
 // ✓ Line / Active Pickup (0 dB)
@@ -289,83 +277,90 @@ device.list("input") { reply, error in
 //   Custom (+0.0 dB)
 ```
 
-**Change a setting**
+Each `AuxBoxOption` has an `id` (what you set), a `label` (ready to show) and, for levels, a `level`.
+
+### Changing a setting
+
 ```swift
-device.set("input", values: ["id": "custom", "db": 18.5]) { reply, error in
-    if let error { return show(error.localizedDescription) }
-    // device.settings["input"] is now ["id": "custom", "label": "Custom (+18.5 dB)", "db": 18.5, …]
+device.setValue("passive", for: AuxBoxSetting.input) { error in
+    if let error { show(error.localizedDescription) }
 }
+device.setValue(18.5, for: AuxBoxSetting.inputGain)                       // selects the custom gain
 ```
 
-**A value the AuxBox refuses**
+The AuxBox applies it at once and keeps it when unplugged. The completion runs on the main queue:
+
+| `error` | Means |
+|---|---|
+| `nil` | Done. `value(for:)` and observers already have the new value. |
+| `AuxBoxError.device(code: "bad_value", …)` | An unknown option, a value out of range, or the wrong type |
+| `AuxBoxError.unsupported` | This firmware can't do it |
+| `AuxBoxError.timeout` | The AuxBox didn't answer within 2 seconds |
+| `AuxBoxError.notConnected` | It isn't connected, or disconnected while waiting |
+
+Errors have a `localizedDescription` you can show.
+
+### Observing a setting
+
 ```swift
-device.set("output", values: ["id": "loud"]) { reply, error in
-    // error is AuxBoxError.device(code: "bad_value", message: "unknown output id")
+let observation = device.observe(AuxBoxSetting.output) { value in
+    outputCell.detail = device.options(for: AuxBoxSetting.output).first { $0.id == value as? String }?.label
 }
+// … keep `observation`; it stops when released or cancelled
 ```
 
-### The settings
+The handler runs on the main queue whenever the value changes, however it changed: your app, another app, or the
+unit being read again after it reconnects.
 
-| Key | Options | Extra values |
-|---|---|---|
-| `output` | `pro` (+7 dBu), `line` (+2 dBu, default), `consumer` (−10 dBV), `mic` (−20 dBu), `custom` | `custom`: `dbu` |
-| `input` | `hot` (−6 dB), `line` (0 dB, default), `passive` (+6 dB), `mic` (+27 dB), `custom` | `custom`: `db`, −20 to +40 in 0.5 dB steps |
-| `footswitch` | `sysex` (default), `midi`, `hid` | `midi`: `channel` (1–16) and `cc` as `[left, right, both]`. `hid`: `keys` as `[left, right, both]`, from `list("footswitch")`'s `choices` |
+### Changes that restart the AuxBox
 
-Error codes: `bad_value` (an unknown option or a value out of range) and `unsupported` (this firmware or footswitch
-mode can't do it).
+Changing **`footswitchMode`** (including setting `midiChannel`, `midiControllers` or `keys` from another mode)
+changes how the AuxBox appears over USB, so it restarts. It disconnects about 300 ms after replying and comes back
+a second or two later.
+
+- `resetToFactoryDefaults` also restarts when the AuxBox wasn't already in SysEx mode. Its completion says so.
+- Watch `didChangeDevicesNotification` for the unit to come back (same `identity`, `isConnected == true`).
+- Levels, gain, channels, controllers and keys within the current mode never restart it.
 
 ### Other calls
 
 | Call | Does |
 |---|---|
-| `resetToFactoryDefaults()` | Restores every setting. |
-| `setBothWait(milliseconds:)` | How long a lone press waits for the other switch (see [below](#instant-presses-vs-a-both-action)). |
+| `resetToFactoryDefaults { restarting, error in … }` | Restores every setting. |
 | `isListeningForButtons` | Every press arrives as an event, whatever the mode (see [below](#press-the-switch-you-want-to-set-up)). |
-| `refresh()` | Reads the unit's details again. |
+| `refresh()` | Reads the unit and its settings again. |
 | `updateFirmware(_:progress:completion:)` | Installs firmware (see [below](#firmware-updates-18-and-later)). |
-| `send(_:completion:)` | Anything else, such as tapping Eject in Keyboard mode to bring back the on-screen keyboard: `device.send(["cmd": "key", "id": "eject"])`. |
-
-### Replies that restart the AuxBox
-
-Changing the **footswitch mode** changes how the AuxBox appears over USB, so the AuxBox restarts:
-
-```swift
-device.set("footswitch", values: ["id": "midi"]) { reply, error in
-    if reply?["restart"] as? Bool == true {
-        showReconnecting()          // it disconnects in ~300 ms and comes back a second or two later
-    }
-}
-```
-
-- `resetToFactoryDefaults()` also restarts when the AuxBox wasn't already in SysEx mode.
-- Watch `didChangeDevicesNotification` for the unit to come back (same `identity`, `isConnected == true`), and
-  don't send anything in between.
-- Changing keys, CCs, levels or gain never restarts.
 
 ### Objective-C
 
 ```objc
 AuxBoxDevice *device = AuxBoxManager.shared.connectedDevice;
 if (device.canChangeSettings) {
-    [device set:@"output" values:@{@"id": @"consumer"} completion:^(NSDictionary *reply, NSError *error) {
+    [device setValue:@"consumer" forSetting:AuxBoxSetting.output completion:^(NSError *error) {
         if (error) { NSLog(@"%@", error.localizedDescription); return; }
-        NSLog(@"%@", reply[@"output"][@"label"]);       // "Aux Input (-10 dBV)"
+        NSLog(@"%@", [device valueForSetting:AuxBoxSetting.output]);       // "consumer"
     }];
 }
+self.observation = [device observeSetting:AuxBoxSetting.inputGain handler:^(id value) {
+    NSLog(@"Gain is now %@ dB", value);
+}];
 ```
 
 ### Kotlin
 
 ```kotlin
 val device = AuxBoxManager.shared.connectedDevice ?: return
-device.get("output") { reply, error ->
+println(device.value(AuxBoxSetting.OUTPUT))                          // "line"
+device.options(AuxBoxSetting.OUTPUT).forEach { println(it.label) }
+device.setValue(AuxBoxSetting.INPUT_GAIN, 18.5) { error ->
     when (error) {
-        null -> println(reply?.optJSONObject("output")?.optString("label"))
+        null -> {}
         is AuxBoxException.Device -> println("${error.code}: ${error.message}")
         else -> println(error.message)
     }
 }
+val observation = device.observe(AuxBoxSetting.OUTPUT) { value -> println("Output is now $value") }
+// observation.cancel() when the screen goes away
 ```
 
 ---
@@ -378,12 +373,13 @@ device.get("output") { reply, error ->
 guard let device = AuxBoxManager.shared.connectedDevice, device.canChangeSettings else {
     return showNotConnected()
 }
-device.list("output") { reply, _ in self.outputOptions = reply?["options"] as? [[String: Any]] ?? [] }
-device.list("input")  { reply, _ in self.inputOptions  = reply?["options"] as? [[String: Any]] ?? [] }
+outputOptions = device.options(for: AuxBoxSetting.output)
+inputOptions  = device.options(for: AuxBoxSetting.input)
 
 // Keep it current, whoever changes a setting
-NotificationCenter.default.addObserver(self, selector: #selector(deviceChanged(_:)),
-                                       name: AuxBoxDevice.didChangeNotification, object: device)
+observations = [AuxBoxSetting.output, AuxBoxSetting.input].map { key in
+    device.observe(key) { [weak self] _ in self?.tableView.reloadData() }
+}
 ```
 
 ### "Press the switch you want to set up"
@@ -403,7 +399,7 @@ A foot never lands on both switches at once. So by default a lone press waits **
 pressing both doesn't fire left or right first. If your app assigns nothing to Both, turn the wait off:
 
 ```swift
-device.setBothWait(milliseconds: hasBothAction ? 50 : 0)
+device.setValue(hasBothAction ? 50 : 0, for: AuxBoxSetting.bothWait)
 ```
 
 The AuxBox saves the value, so set it when a unit connects and whenever the user's assignments change.
@@ -422,17 +418,6 @@ device.updateFirmware(image, progress: { fraction in
 - `image` is the app image (`auxbox.bin`) only.
 - The transfer takes about 18 seconds.
 - It is safe to interrupt: the AuxBox writes into its spare slot and switches only after the image checks out.
-
-### Registration and hardware revision
-
-With an OnSong account's API token:
-
-```swift
-AuxBoxManager.shared.apiToken = token
-device.fetchProductInfo { info, error in
-    print(info?.isRegistered, info?.isMine, info?.revision)
-}
-```
 
 ---
 
