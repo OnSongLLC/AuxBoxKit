@@ -27,7 +27,7 @@ Or, in a `Package.swift`: `.package(url: "https://github.com/OnSongLLC/AuxBoxKit
 maven("https://raw.githubusercontent.com/OnSongLLC/AuxBoxKit/main/maven")
 
 // app/build.gradle.kts
-implementation("com.onsongapp:auxboxkit:1.0.0")
+implementation("com.onsongapp:auxboxkit:1.0.1")
 ```
 
 ## A first look (Swift)

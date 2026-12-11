@@ -91,7 +91,7 @@ dependencyResolutionManagement {
 }
 
 // app/build.gradle.kts
-dependencies { implementation("com.onsongapp:auxboxkit:1.0.0") }
+dependencies { implementation("com.onsongapp:auxboxkit:1.0.1") }
 ```
 
 - **Requirements:** minSdk 26. No third-party dependencies: `android.media.midi`, `android.hardware.usb` and `org.json`.
