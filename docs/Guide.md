@@ -12,17 +12,32 @@ AuxBoxKit is distributed as binaries: an XCFramework through Swift Package Manag
 
 ## 1. What the AuxBox is
 
-The AuxBox is a small USB-C audio interface with two footswitches, made for musicians using an iPad, iPhone,
-Mac or Android device on stage. It has three parts:
+The AuxBox is a stage box for musicians using a phone, tablet or computer. One USB-C cable to the device carries
+audio, video, MIDI and power, and the AuxBox adds:
 
 | Part | What it does |
 |---|---|
-| **Audio in** | One instrument or microphone input, with adjustable gain, sent to the host as a USB audio input. |
-| **Audio out** | Line output to a PA, amp or mixer, with calibrated level presets. |
+| **USB-C host port** | The one cable to the device (USB 3): audio, MIDI, video and charging together. |
+| **Power Delivery** | With a USB-C charger plugged into the AuxBox, the device charges at up to 60 W through that same cable. Without one, the AuxBox runs from the device. |
+| **HDMI output** | 4K at 60 Hz: the device's external display, for lyrics, charts or a confidence monitor. |
+| **Stereo XLR outputs** | Two channels, left and right: balanced, +4 dBu, with ground lift. Calibrated level presets set how hot they run. |
+| **Instrument input** | One 1/4" jack for an instrument, line source or microphone, with adjustable gain. |
+| **USB-A port** | USB 2.0 expansion: a MIDI keyboard, the included 5-pin DIN MIDI connector, a USB-to-Ethernet adapter and more. |
 | **Two footswitches** | Left and right. Pressing both together is a third switch, **Both**. |
 
-The AuxBox runs its own firmware on an ESP32-S3 and keeps its settings when unplugged. Hosts reach those settings
-through a small JSON **control protocol**, which AuxBoxKit wraps.
+### What AuxBoxKit covers
+
+**AuxBoxKit handles the footswitches and the AuxBox's settings.** Everything else works through the operating
+system's own support for USB, with no SDK needed:
+
+| Feature | How your app sees it |
+|---|---|
+| Audio | A standard USB audio device. Output is two channels (left and right XLR). The instrument input is one channel. |
+| HDMI | An external display: a connected `UIScreen` / external display scene on iOS, a `Display` on Android. |
+| USB-A devices | Each one appears as its own device. A MIDI keyboard shows up in CoreMIDI or `android.media.midi` under its own name, not as the AuxBox. |
+| Charging | Nothing to do. |
+
+The AuxBox keeps its settings when unplugged.
 
 ### The footswitches: three modes
 
@@ -30,7 +45,7 @@ What the switches send depends on the AuxBox's **footswitch mode**:
 
 | Mode | id | The AuxBox sends | Good for |
 |---|---|---|---|
-| **OnSong** (default since firmware 1.8) | `onsong` | A SysEx event per press, only to apps that talk to it | Apps using AuxBoxKit. Nothing else reacts, and iPadOS keeps its on-screen keyboard. |
+| **SysEx** (default since firmware 1.8) | `sysex` | A press event, only to apps that talk to the AuxBox | Apps using AuxBoxKit. Nothing else reacts, and touch-based devices keep their on-screen keyboard. |
 | **MIDI** | `midi` | A Control Change per switch (default channel 1, CC 80 / 82 / 81) | DAWs and apps with MIDI Learn |
 | **Keyboard** | `hid` | A key per switch (default Arrow Up / Arrow Down / Eject) | Apps that only understand page-turner keys |
 
@@ -41,8 +56,8 @@ with `left`, `right` or `both`. If a user changes the mode, your app keeps worki
 
 | Firmware | What it adds for apps |
 |---|---|
-| 1.5–1.7 | Settings over USB HID. Mac only (and Android, through USB control requests). |
-| **1.8** | Settings over **MIDI SysEx**, on every platform including iPadOS: OnSong mode, switch events, the both-switch wait, firmware updates without a cable change, and the stored hardware revision. |
+| 1.5–1.7 | Settings on a Mac, and on Android with USB permission. |
+| **1.8** | Settings on every platform, including iPhone and iPad; SysEx mode; switch events; the both-switch wait; firmware updates from the app; the stored hardware revision. |
 
 Check what a unit can do with `device.supports("<capability>")`, rather than comparing version numbers.
 
@@ -50,7 +65,7 @@ Check what a unit can do with `device.supports("<capability>")`, rather than com
 
 Each unit has a 16-character USB serial such as `A1B2C3D4E5F6V108`:
 
-- **The first 12 characters are the unit's `identity`:** its chip ID, which never changes.
+- **The first 12 characters are the unit's `identity`:** a hardware ID that never changes.
 - The last 4 characters name the firmware (`V108` = 1.8), so they change when it's updated.
 
 **Store anything per unit under `identity`, never under the serial.**
@@ -65,7 +80,7 @@ In Xcode, choose **File → Add Package Dependencies…**, enter `https://github
 **AuxBoxKit** product to your app target. In a `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/OnSongLLC/AuxBoxKit", from: "1.0.0")
+.package(url: "https://github.com/OnSongLLC/AuxBoxKit", from: "1.1.0")
 ```
 
 - **Platforms:** iOS / iPadOS 14, Mac Catalyst 14, macOS 11.
@@ -91,7 +106,7 @@ dependencyResolutionManagement {
 }
 
 // app/build.gradle.kts
-dependencies { implementation("com.onsongapp:auxboxkit:1.0.1") }
+dependencies { implementation("com.onsongapp:auxboxkit:1.1.0") }
 ```
 
 - **Requirements:** minSdk 26. No third-party dependencies: `android.media.midi`, `android.hardware.usb` and `org.json`.
@@ -104,7 +119,7 @@ callbacks on the main thread.
 import com.onsongapp.auxboxkit.*
 
 AuxBoxManager.shared.onPress = { press ->
-    if (press.isDown) perform(actionFor = press.identity, press.button.id)
+    if (press.state == AuxBoxPressState.DOWN) perform(actionFor = press.identity, press.button.id)
 }
 AuxBoxManager.shared.start(context)
 
@@ -147,7 +162,7 @@ let auxBox = AuxBoxManager.shared
 
 // 1. Presses, whatever mode the AuxBox is in
 auxBox.onPress = { press in
-    guard press.isDown else { return }
+    guard press.state == .down else { return }
     print("\(press.identity): \(press.button.id)")      // "A1B2C3D4E5F6: left"
 }
 
@@ -187,7 +202,7 @@ details. It provides:
 
 - `identity`;
 - `button` (`.left`, `.right` or `.both`, with ids `"left"`, `"right"` and `"both"`);
-- `isDown`;
+- `state` (`.down` or `.up`);
 - `source` (`.sysex`, `.midi` or `.keyboard`), for your information only.
 
 ### Storing actions per switch
@@ -221,67 +236,43 @@ so ordinary keyboards are left alone. AuxBoxKit also watches the AuxBox's keys t
 
 ---
 
-## 4. Sending messages
-
-Every setting and command goes through one call:
+## 4. Reading and changing settings
 
 ```swift
-device.send(_ request: [String: Any], completion: ((_ reply: [String: Any]?, _ error: Error?) -> Void)?)
+device.get("output")  { reply, error in … }                       // the current value
+device.list("output") { reply, error in … }                       // the choices, and which is current
+device.set("output", values: ["id": "line"]) { reply, error in … } // change it: applied at once and saved
 ```
 
-- **`request`** is one JSON object, always with a `"cmd"` (see [the commands](#the-commands)).
-- **The completion** gets the AuxBox's reply, or an error, on the main queue.
-
-### What happens on a send
-
-1. **Queued.** AuxBoxKit sends one request at a time, so you can call `send` several times in a row, and the
-   replies come back in order.
-2. **Framed and sent.** The JSON goes out as a MIDI SysEx message on the AuxBox's "Control" port:
-   `F0 00 02 24 01 01 01 <JSON> F7`. On a Mac with older firmware it goes over USB HID. The framing is the
-   same either way.
-3. **The AuxBox answers.** Every request gets exactly one reply, usually within 10 ms.
-4. **The reply is absorbed.** If the reply carries `output`, `input` or `footswitch`, AuxBoxKit updates
-   `device.settings` (and `device.footswitch`) and posts `AuxBoxDevice.didChangeNotification` before calling your
-   completion. Screens that observe the device stay current, whoever sent the request.
-5. **Your completion runs:**
+Each completion runs on the main queue with the AuxBox's reply, or an error:
 
 | The AuxBox… | `reply` | `error` |
 |---|---|---|
-| answered `{"ok":true, …}` | the whole reply | `nil` |
-| answered `{"ok":false,"err":…,"msg":…}` | `nil` | `AuxBoxError.device(code:message:)` |
+| did it | the reply | `nil` |
+| refused | `nil` | `AuxBoxError.device(code:message:)` |
 | didn't answer within 2 seconds | `nil` | `AuxBoxError.timeout` |
 | isn't connected, or disconnected while waiting | `nil` | `AuxBoxError.notConnected` |
 
-Errors have a `localizedDescription` you can show. For `.device`, it is the AuxBox's own `msg`.
+Errors have a `localizedDescription` you can show. You can call these several times in a row: they run in order.
 
-### Real exchanges
+**Your screens stay current.** After any change, whoever made it, `device.settings` holds the new value and the
+device posts `AuxBoxDevice.didChangeNotification`, with the setting's key in `userInfo[AuxBoxDevice.settingKey]`.
 
-Except where marked, these replies were captured from an AuxBox running firmware 1.8. The serial is a placeholder.
+### Examples
 
-**Who are you?**
-```swift
-device.send(["cmd": "hello"]) { reply, error in … }
-```
-```json
-{"ok":true,"proto":1,"fw":"1.8","model":"auxbox","serial":"A1B2C3D4E5F6V108","revision":"2027",
- "slot":"ota_0","caps":["output","footswitch","input","diag","bootloader","sysex","events","key",
- "bothwait","update","revision"]}
-```
-AuxBoxKit sends `hello` itself when a unit connects. Read `firmwareVersion` and `capabilities` from the device
-rather than sending it again.
+These replies come from an AuxBox running firmware 1.8.
 
 **Read a setting**
 ```swift
 device.get("output") { reply, error in
     let output = reply?["output"] as? [String: Any]
-    print(output?["label"] ?? "?")                     // "Line Input (+2 dBu)"
+    print(output?["label"] ?? "?")          // "Line Input (+2 dBu)"
+    print(output?["id"] ?? "?")             // "line"
 }
 ```
-```json
-{"ok":true,"output":{"id":"line","label":"Line Input (+2 dBu)","index":1}}
-```
 
-**List the choices** (build your picker from this; never hard-code levels)
+**List the choices.** Build your picker from this, never from hard-coded levels: the firmware owns the options and
+their labels.
 ```swift
 device.list("input") { reply, error in
     guard let options = reply?["options"] as? [[String: Any]],
@@ -291,96 +282,49 @@ device.list("input") { reply, error in
         print(id == current ? "✓" : " ", option["label"] ?? id)
     }
 }
-```
-```json
-{"ok":true,"options":[
-  {"id":"hot","label":"Hot Instrument / Pro Line (-6 dB)","db":-6},
-  {"id":"line","label":"Line / Active Pickup (0 dB)","db":0},
-  {"id":"passive","label":"Passive Pickup (+6 dB)","db":6},
-  {"id":"mic","label":"Microphone (+27 dB)","db":27},
-  {"id":"custom","label":"Custom (+0.0 dB)","db":0}],
- "current":"line"}
+//   Hot Instrument / Pro Line (-6 dB)
+// ✓ Line / Active Pickup (0 dB)
+//   Passive Pickup (+6 dB)
+//   Microphone (+27 dB)
+//   Custom (+0.0 dB)
 ```
 
-**Change a setting** (applied at once and saved on the AuxBox)
+**Change a setting**
 ```swift
 device.set("input", values: ["id": "custom", "db": 18.5]) { reply, error in
     if let error { return show(error.localizedDescription) }
-    // device.settings["input"] is already updated, and didChangeNotification has been posted
+    // device.settings["input"] is now ["id": "custom", "label": "Custom (+18.5 dB)", "db": 18.5, …]
 }
 ```
-```json
-{"ok":true,"input":{"id":"custom","label":"Custom (+18.5 dB)","db":18.5,"index":4}}
-```
-(Not captured, so the test unit's input wasn't changed: this is the reply the firmware documents.)
 
 **A value the AuxBox refuses**
 ```swift
 device.set("output", values: ["id": "loud"]) { reply, error in
-    // reply == nil
-    // error == AuxBoxError.device(code: "bad_value", message: "unknown output id")
+    // error is AuxBoxError.device(code: "bad_value", message: "unknown output id")
 }
 ```
-```json
-{"ok":false,"err":"bad_value","msg":"unknown output id"}
-```
 
-**A command this firmware doesn't know**
-```json
-→ {"cmd":"frobnicate"}
-← {"ok":false,"err":"bad_request","msg":"unknown cmd"}
-```
-Check `device.supports(…)` first, so the user never sees this.
+### The settings
 
-### The helpers are `send`
-
-| Helper | Sends |
-|---|---|
-| `get("output")` | `{"cmd":"get","key":"output"}` |
-| `list("output")` | `{"cmd":"list","key":"output"}` |
-| `set("output", values: ["id": "line"])` | `{"cmd":"set","key":"output","id":"line"}` |
-| `resetToFactoryDefaults()` | `{"cmd":"reset"}` |
-| `setBothWait(milliseconds: 0)` | `{"cmd":"bothwait","ms":0}`. Fails with `.unsupported` before firmware 1.8. |
-| `isListeningForButtons = true` | `{"cmd":"events","on":true}`, renewed every 5 seconds until you set it back to `false` |
-| `refresh()` | `hello`, then `get footswitch` |
-
-Use `send` directly for anything else, including commands added in later firmware:
-
-```swift
-device.send(["cmd": "key", "id": "eject"])   // Keyboard mode: tap Eject to bring back iPadOS's on-screen keyboard
-```
-
-### The commands
-
-| `cmd` | Fields | Does | Capability |
-|---|---|---|---|
-| `hello` | | Identifies the unit: `fw`, `serial`, `revision`, `caps` | always |
-| `list` | `key` (optional) | Without `key`: the settings this firmware has. With `key`: its `options` and `current` | always |
-| `get` | `key` | The setting's current option: `id`, `label`, `index` and key-specific fields | always |
-| `set` | `key`, `id`, key-specific fields | Selects an option and saves it. The reply is the new value | always |
-| `reset` | | Restores every setting. May reply `restart: true` | always |
-| `events` | `on` | Switch presses as events in every mode, for 10 seconds per request | `events` |
-| `key` | `id` | Taps a key, as if a switch sent it (Keyboard mode only) | `key` |
-| `bothwait` | `ms` (optional, 0–250) | Reads or sets the both-switch wait | `bothwait` |
-| `update` | | Installs firmware: use `updateFirmware` rather than sending it yourself | `update` |
-
-**Settings (`key`):**
-
-| Key | Options | Extra fields |
+| Key | Options | Extra values |
 |---|---|---|
 | `output` | `pro` (+7 dBu), `line` (+2 dBu, default), `consumer` (−10 dBV), `mic` (−20 dBu), `custom` | `custom`: `dbu` |
 | `input` | `hot` (−6 dB), `line` (0 dB, default), `passive` (+6 dB), `mic` (+27 dB), `custom` | `custom`: `db`, −20 to +40 in 0.5 dB steps |
-| `footswitch` | `onsong` (default), `midi`, `hid` | `midi`: `channel` (1–16), `cc` as `[left, right, both]`. `hid`: `keys` as `[left, right, both]`, from `list footswitch`'s `choices` |
+| `footswitch` | `sysex` (default), `midi`, `hid` | `midi`: `channel` (1–16) and `cc` as `[left, right, both]`. `hid`: `keys` as `[left, right, both]`, from `list("footswitch")`'s `choices` |
 
-Build pickers from `list`, not from this table: the firmware owns the options and their labels.
+Error codes: `bad_value` (an unknown option or a value out of range) and `unsupported` (this firmware or footswitch
+mode can't do it).
 
-**Errors** come back as `AuxBoxError.device(code:message:)`, with these codes:
+### Other calls
 
-| Code | Means |
+| Call | Does |
 |---|---|
-| `bad_request` | Unknown command, or the request isn't valid JSON |
-| `bad_value` | An unknown option id, or a value out of range |
-| `unsupported` | This firmware or footswitch mode can't do it |
+| `resetToFactoryDefaults()` | Restores every setting. |
+| `setBothWait(milliseconds:)` | How long a lone press waits for the other switch (see [below](#instant-presses-vs-a-both-action)). |
+| `isListeningForButtons` | Every press arrives as an event, whatever the mode (see [below](#press-the-switch-you-want-to-set-up)). |
+| `refresh()` | Reads the unit's details again. |
+| `updateFirmware(_:progress:completion:)` | Installs firmware (see [below](#firmware-updates-18-and-later)). |
+| `send(_:completion:)` | Anything else, such as tapping Eject in Keyboard mode to bring back the on-screen keyboard: `device.send(["cmd": "key", "id": "eject"])`. |
 
 ### Replies that restart the AuxBox
 
@@ -394,7 +338,7 @@ device.set("footswitch", values: ["id": "midi"]) { reply, error in
 }
 ```
 
-- `reset` also restarts when the AuxBox wasn't already in OnSong mode.
+- `resetToFactoryDefaults()` also restarts when the AuxBox wasn't already in SysEx mode.
 - Watch `didChangeDevicesNotification` for the unit to come back (same `identity`, `isConnected == true`), and
   don't send anything in between.
 - Changing keys, CCs, levels or gain never restarts.
@@ -415,7 +359,7 @@ if (device.canChangeSettings) {
 
 ```kotlin
 val device = AuxBoxManager.shared.connectedDevice ?: return
-device.send(JSONObject().put("cmd", "get").put("key", "output")) { reply, error ->
+device.get("output") { reply, error ->
     when (error) {
         null -> println(reply?.optJSONObject("output")?.optString("label"))
         is AuxBoxException.Device -> println("${error.code}: ${error.message}")

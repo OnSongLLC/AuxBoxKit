@@ -18,7 +18,7 @@ Dependencies…** and enter:
 https://github.com/OnSongLLC/AuxBoxKit
 ```
 
-Or, in a `Package.swift`: `.package(url: "https://github.com/OnSongLLC/AuxBoxKit", from: "1.0.0")`.
+Or, in a `Package.swift`: `.package(url: "https://github.com/OnSongLLC/AuxBoxKit", from: "1.1.0")`.
 
 **Android (Maven).**
 
@@ -27,7 +27,7 @@ Or, in a `Package.swift`: `.package(url: "https://github.com/OnSongLLC/AuxBoxKit
 maven("https://raw.githubusercontent.com/OnSongLLC/AuxBoxKit/main/maven")
 
 // app/build.gradle.kts
-implementation("com.onsongapp:auxboxkit:1.0.1")
+implementation("com.onsongapp:auxboxkit:1.1.0")
 ```
 
 ## A first look (Swift)
@@ -36,7 +36,7 @@ implementation("com.onsongapp:auxboxkit:1.0.1")
 import AuxBoxKit
 
 AuxBoxManager.shared.onPress = { press in
-    guard press.isDown else { return }
+    guard press.state == .down else { return }
     print("\(press.identity): \(press.button.id)")   // "A1B2C3D4E5F6: left"
 }
 AuxBoxManager.shared.start()
