@@ -45,7 +45,7 @@ What the switches send depends on the AuxBox's **footswitch mode**:
 
 | Mode | id | The AuxBox sends | Good for |
 |---|---|---|---|
-| **SysEx** (default since firmware 1.8) | `sysex` | A press event, only to apps that talk to the AuxBox | Apps using AuxBoxKit. Nothing else reacts, and touch-based devices keep their on-screen keyboard. |
+| **SysEx** (default since firmware 2.0) | `sysex` | A press event, only to apps that talk to the AuxBox | Apps using AuxBoxKit. Nothing else reacts, and touch-based devices keep their on-screen keyboard. |
 | **MIDI** | `midi` | A Control Change per switch (default channel 1, CC 80 / 82 / 81) | DAWs and apps with MIDI Learn |
 | **Keyboard** | `hid` | A key per switch (default Arrow Up / Arrow Down / Eject) | Apps that only understand page-turner keys |
 
@@ -57,16 +57,16 @@ with `left`, `right` or `both`. If a user changes the mode, your app keeps worki
 | Firmware | What it adds for apps |
 |---|---|
 | 1.5–1.7 | Settings on a Mac, and on Android with USB permission. |
-| **1.8** | Settings on every platform, including iPhone and iPad; SysEx mode; switch events; the both-switch wait; firmware updates from the app; the stored hardware revision. |
+| **2.0** | Settings on every platform, including iPhone and iPad; SysEx mode; switch events; the both-switch wait; firmware updates from the app; the stored hardware revision. |
 
 Check what a unit can do with `device.supports("<capability>")`, rather than comparing version numbers.
 
 ### Identity
 
-Each unit has a 16-character USB serial such as `A1B2C3D4E5F6V108`:
+Each unit has a 16-character USB serial such as `A1B2C3D4E5F6V200`:
 
 - **The first 12 characters are the unit's `identity`:** a hardware ID that never changes.
-- The last 4 characters name the firmware (`V108` = 1.8), so they change when it's updated.
+- The last 4 characters name the firmware (`V200` = 2.0), so they change when it's updated.
 
 **Store anything per unit under `identity`, never under the serial.**
 
@@ -85,7 +85,7 @@ In Xcode, choose **File → Add Package Dependencies…**, enter `https://github
 
 - **Platforms:** iOS / iPadOS 14, Mac Catalyst 14, macOS 11.
 - **Dependencies:** none outside the system: CoreMIDI, GameController, CryptoKit, Foundation, and IOKit on the Mac.
-- **Permissions:** none on iOS. A sandboxed Mac app that wants to reach firmware older than 1.8 over HID needs the
+- **Permissions:** none on iOS. A sandboxed Mac app that wants to reach firmware older than 2.0 over HID needs the
   `com.apple.security.device.usb` entitlement.
 
 ```swift
@@ -128,7 +128,7 @@ override fun dispatchKeyEvent(event: KeyEvent) =
     AuxBoxManager.shared.handleKey(event) || super.dispatchKeyEvent(event)
 ```
 
-**Firmware before 1.8** has no SysEx. The kit then uses USB control requests, which need USB permission for the
+**Firmware before 2.0** has no SysEx. The kit then uses USB control requests, which need USB permission for the
 AuxBox: ask with `UsbManager.requestPermission`, then call `AuxBoxManager.shared.refresh()`.
 
 **Apps that open MIDI devices themselves.** Android lets one client at a time write to a MIDI port. If your app
@@ -249,7 +249,7 @@ Settings are key-value pairs. The keys are in `AuxBoxSetting`:
 | `midiChannel` | `Int`, 1–16 | MIDI mode's channel. Setting it selects MIDI mode. |
 | `midiControllers` | `[Int]`, `[left, right, both]` | MIDI mode's controller numbers. Setting them selects MIDI mode. |
 | `keys` | `[String]`, `[left, right, both]` | Keyboard mode's keys, as option ids. Setting them selects Keyboard mode. |
-| `bothWait` | `Int`, 0–250 ms | How long a lone press waits for the other switch (firmware 1.8+). |
+| `bothWait` | `Int`, 0–250 ms | How long a lone press waits for the other switch (firmware 2.0+). |
 
 AuxBoxKit reads every setting when a unit connects, so values are there when you need them:
 
@@ -404,10 +404,10 @@ device.setValue(hasBothAction ? 50 : 0, for: AuxBoxSetting.bothWait)
 
 The AuxBox saves the value, so set it when a unit connects and whenever the user's assignments change.
 
-### Firmware updates (1.8 and later)
+### Firmware updates (2.0 and later)
 
 ```swift
-guard device.canUpdateFirmware else { return }        // firmware 1.8+
+guard device.canUpdateFirmware else { return }        // firmware 2.0+
 device.updateFirmware(image, progress: { fraction in
     progressView.progress = Float(fraction)
 }, completion: { error in
@@ -425,7 +425,7 @@ device.updateFirmware(image, progress: { fraction in
 
 | Symptom | Likely cause |
 |---|---|
-| No `connectedDevice` on iPad | Firmware before 1.8 has no SysEx. Update it once from a Mac with OnSong. |
+| No `connectedDevice` on iPad | Firmware before 2.0 has no SysEx. Update it once from a Mac with OnSong. |
 | Every request times out | Another app is holding the AuxBox's HID interface (Mac), or the unit is restarting after a mode change. |
 | Presses arrive twice in Keyboard mode | Your key handling isn't calling `handleKey` / `isAuxBoxKey`. |
 | Left or right fires just before Both | The both-switch wait is 0. Set it to 50 when something is assigned to Both. |
