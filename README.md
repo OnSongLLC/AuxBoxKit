@@ -48,6 +48,11 @@ This repository has the published binaries and documentation only:
 
 - `Package.swift`: the Swift package, which downloads `AuxBoxKit.xcframework.zip` from this repository's releases;
 - `maven/`: the Android library, as a Maven repository;
+- `web/`: the `@onsong/auxbox-web` package (Web MIDI SDK for browsers), as its built files;
 - `docs/`: the developer guide.
+
+## License
+
+AuxBoxKit is licensed under the [AuxBoxKit SDK License Agreement](LICENSE.md).
 
 Copyright © 2026 OnSong LLC. All rights reserved.
