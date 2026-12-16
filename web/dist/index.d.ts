@@ -1,5 +1,5 @@
-export { a as AuxBoxDevice, A as AuxBoxManager, b as AuxBoxPress, D as DevicesChangedListener, P as PressListener, S as SAFARI_WEB_MIDI_EXTENSION, c as WebMidiAvailability, W as WebMidiCapability, d as detectWebMidi, i as identityFromSerial, e as isWebMidiSupported } from './manager-DxQkhg4W.js';
-export { A as AuxBoxButtonId, c as AuxBoxHello, b as AuxBoxOption, a as AuxBoxSwitchEvent, d as FootswitchConfig, e as FootswitchKeyChoice, F as FootswitchMode, f as FootswitchModeId, g as footswitchModeFromId, h as footswitchModeId, i as footswitchModeLabel } from './types-CO6Nb0AF.js';
+export { a as AuxBoxDevice, A as AuxBoxManager, b as AuxBoxPress, D as DevicesChangedListener, P as PressListener, S as SAFARI_WEB_MIDI_EXTENSION, c as WebMidiAvailability, W as WebMidiCapability, d as detectWebMidi, i as identityFromSerial, e as isWebMidiSupported } from './manager-n7DOg33Y.js';
+export { A as AuxBoxButtonId, c as AuxBoxHello, b as AuxBoxOption, a as AuxBoxSwitchEvent, d as FootswitchConfig, e as FootswitchKeyChoice, F as FootswitchMode, f as FootswitchModeId, I as InputModeId, g as footswitchModeFromId, h as footswitchModeId, i as footswitchModeLabel } from './types-DB6jHBly.js';
 
 type AuxBoxErrorKind = "not-connected" | "timeout" | "unsupported" | "device" | "io";
 declare class AuxBoxError extends Error {

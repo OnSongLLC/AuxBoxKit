@@ -86,6 +86,24 @@ await box.setFootswitchCC([80, 82, 81], 1);           // MIDI mode (cc[], channe
 Changing the mode changes the USB layout, so the unit restarts and reconnects a moment later;
 key/CC changes apply immediately.
 
+## Input channels (firmware 2.0+)
+
+The input jack's two conductors (tip and ring) can reach the host in several ways. Build a picker
+from the choices — each carries `channels` (USB capture channels) and `sliders` (how many input
+gains to show) — never hard-code the modes:
+
+```ts
+const modes = await box.getInputModes(); // mono-tip | mono-ring | mono-sum | stereo | split
+const current = await box.getInputMode();
+await box.setInputMode("split"); // restarts: the channel layout changes — re-read the audio device
+
+// In split mode the ring gets its own gain, alongside getInput()/setInput() for the tip:
+await box.setInput2("line");
+```
+
+Like the footswitch mode, `setInputMode` restarts the unit (the reply carries `restart:true`) when
+the mode actually changes; the gain calls apply immediately.
+
 ## Firmware update
 
 ```ts

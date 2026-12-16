@@ -32,7 +32,7 @@ system's own support for USB, with no SDK needed:
 
 | Feature | How your app sees it |
 |---|---|
-| Audio | A standard USB audio device. Output is two channels (left and right XLR). The instrument input is one channel. |
+| Audio | A standard USB audio device. Output is two channels (left and right XLR). The instrument input is one or two channels, depending on `inputMode` (firmware 2.0+; one channel before). |
 | HDMI | An external display: a connected `UIScreen` / external display scene on iOS, a `Display` on Android. |
 | USB-A devices | Each one appears as its own device. A MIDI keyboard shows up in CoreMIDI or `android.media.midi` under its own name, not as the AuxBox. |
 | Charging | Nothing to do. |
@@ -243,8 +243,11 @@ Settings are key-value pairs. The keys are in `AuxBoxSetting`:
 |---|---|---|
 | `output` | `String`: an option id | The XLR outputs' level preset: `pro` (+7 dBu), `line` (+2 dBu, default), `consumer` (−10 dBV), `mic` (−20 dBu), `custom` |
 | `outputLevel` | `Double`, dBu | The outputs' level. Setting it selects `custom`. |
-| `input` | `String`: an option id | The input's gain preset: `hot` (−6 dB), `line` (0 dB, default), `passive` (+6 dB), `mic` (+27 dB), `custom` |
+| `input` | `String`: an option id | The input's gain preset (the jack's tip): `hot` (−6 dB), `line` (0 dB, default), `passive` (+6 dB), `mic` (+27 dB), `custom` |
 | `inputGain` | `Double`, dB | The input's gain, −20 to +40 in 0.5 dB steps. Setting it selects `custom`. |
+| `input2` | `String`: an option id | The ring input's gain preset, like `input` (firmware 2.0+; used by split mode). |
+| `inputGain2` | `Double`, dB | The ring input's gain. Setting it selects `custom` (2.0+). |
+| `inputMode` | `String`: an option id | How the jack's two conductors reach the host: `mono-tip`, `mono-ring`, `mono-sum`, `stereo`, `split` (2.0+). Changing it restarts the AuxBox. |
 | `footswitchMode` | `String` | `sysex` (default), `midi` or `hid`. Changing it restarts the AuxBox. |
 | `midiChannel` | `Int`, 1–16 | MIDI mode's channel. Setting it selects MIDI mode. |
 | `midiControllers` | `[Int]`, `[left, right, both]` | MIDI mode's controller numbers. Setting them selects MIDI mode. |
@@ -262,8 +265,8 @@ let level  = device.value(for: AuxBoxSetting.outputLevel) as? Double     // 2.0
 
 ### The choices
 
-`output`, `input`, `footswitchMode` and `keys` have a list of choices. Build your pickers from it, never from
-hard-coded levels: the firmware owns the options and their labels.
+`output`, `input`, `input2`, `inputMode`, `footswitchMode` and `keys` have a list of choices. Build your pickers
+from it, never from hard-coded levels: the firmware owns the options and their labels.
 
 ```swift
 for option in device.options(for: AuxBoxSetting.input) {
@@ -277,7 +280,9 @@ for option in device.options(for: AuxBoxSetting.input) {
 //   Custom (+0.0 dB)
 ```
 
-Each `AuxBoxOption` has an `id` (what you set), a `label` (ready to show) and, for levels, a `level`.
+Each `AuxBoxOption` has an `id` (what you set), a `label` (ready to show) and, for levels, a `level`. `inputMode`
+options also carry `channels` (1 or 2 USB capture channels) and `sliders` (how many input-volume sliders the host
+shows), so you can lay out a mixer before the mode change finishes re-enumerating.
 
 ### Changing a setting
 
@@ -314,13 +319,13 @@ unit being read again after it reconnects.
 
 ### Changes that restart the AuxBox
 
-Changing **`footswitchMode`** (including setting `midiChannel`, `midiControllers` or `keys` from another mode)
-changes how the AuxBox appears over USB, so it restarts. It disconnects about 300 ms after replying and comes back
-a second or two later.
+Changing **`footswitchMode`** (including setting `midiChannel`, `midiControllers` or `keys` from another mode) or
+**`inputMode`** changes how the AuxBox appears over USB, so it restarts. It disconnects about 300 ms after replying
+and comes back a second or two later — `inputMode` with a new input-channel count, so re-read the audio device.
 
 - `resetToFactoryDefaults` also restarts when the AuxBox wasn't already in SysEx mode. Its completion says so.
 - Watch `didChangeDevicesNotification` for the unit to come back (same `identity`, `isConnected == true`).
-- Levels, gain, channels, controllers and keys within the current mode never restart it.
+- Levels, gain, controllers and keys within the current mode never restart it.
 
 ### Other calls
 

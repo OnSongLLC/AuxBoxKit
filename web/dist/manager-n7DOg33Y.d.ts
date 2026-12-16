@@ -1,4 +1,4 @@
-import { a as AuxBoxSwitchEvent, F as FootswitchMode, c as AuxBoxHello, b as AuxBoxOption, d as FootswitchConfig } from './types-CO6Nb0AF.js';
+import { a as AuxBoxSwitchEvent, F as FootswitchMode, c as AuxBoxHello, b as AuxBoxOption, I as InputModeId, d as FootswitchConfig } from './types-DB6jHBly.js';
 
 type SwitchEventListener = (event: AuxBoxSwitchEvent) => void;
 
@@ -38,6 +38,27 @@ declare class AuxBoxDevice {
     /** Read the current input gain (`get`/`list` reply carries "input"). */
     getInput(): Promise<AuxBoxOption | undefined>;
     setInput(id: string, extra?: Record<string, unknown>): Promise<Record<string, unknown>>;
+    /**
+     * Read the ring input's gain (`list input2`), the jack's second conductor. Only
+     * meaningful in split mode, and only on firmware that advertises "input2" (2.0+).
+     */
+    getInput2(): Promise<AuxBoxOption | undefined>;
+    /** Set the ring input's gain by id (preset id, or "custom" with `db`). Firmware 2.0+. */
+    setInput2(id: string, extra?: Record<string, unknown>): Promise<Record<string, unknown>>;
+    /**
+     * Every input-mode choice (`list input-mode`): how the jack's tip and ring reach the host.
+     * Each option carries `channels` (1 or 2 USB capture channels) and `sliders` (how many
+     * input-volume sliders to show), so a host can lay out its mixer. Firmware 2.0+.
+     */
+    getInputModes(): Promise<AuxBoxOption[]>;
+    /** Read the current input mode (`list input-mode`). Firmware 2.0+. */
+    getInputMode(): Promise<AuxBoxOption | undefined>;
+    /**
+     * Set the input mode by id. The USB channel layout changes with the mode, so the unit
+     * restarts (reply carries `restart:true`) and reconnects a second or two later, then
+     * presents the new channel count — re-read the audio device after it comes back.
+     */
+    setInputMode(id: InputModeId | string): Promise<Record<string, unknown>>;
     /** Read the current footswitch mode (`list footswitch`). */
     getFootswitchMode(): Promise<FootswitchMode>;
     /**

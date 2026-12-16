@@ -1,5 +1,5 @@
-import { A as AuxBoxManager, a as AuxBoxDevice, W as WebMidiCapability } from './manager-DxQkhg4W.js';
-import { a as AuxBoxSwitchEvent, b as AuxBoxOption, F as FootswitchMode, A as AuxBoxButtonId } from './types-CO6Nb0AF.js';
+import { A as AuxBoxManager, a as AuxBoxDevice, W as WebMidiCapability } from './manager-n7DOg33Y.js';
+import { a as AuxBoxSwitchEvent, b as AuxBoxOption, F as FootswitchMode, A as AuxBoxButtonId } from './types-DB6jHBly.js';
 
 interface UseAuxBox {
     manager: AuxBoxManager;
