@@ -1,5 +1,5 @@
 {
-  "name": "@onsong/auxbox-web",
+  "name": "@onsongllc/auxbox-web",
   "version": "1.4.0",
   "description": "Web MIDI SDK for the OnSong AuxBox (ESP32-S3): find it, read and change its settings, get footswitch presses, and update its firmware.",
   "type": "module",

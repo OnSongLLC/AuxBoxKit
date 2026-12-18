@@ -1,4 +1,4 @@
-# @onsong/auxbox-web
+# @onsongllc/auxbox-web
 
 Web MIDI SDK for the OnSong® AuxBox (ESP32-S3 USB audio interface with two footswitches).
 Find a connected AuxBox, read and change its settings, receive footswitch presses, and update
@@ -15,13 +15,13 @@ API for Apple and Android.
 ## Install
 
 ```sh
-npm install @onsong/auxbox-web
+npm install @onsongllc/auxbox-web
 ```
 
 ## Quick start
 
 ```ts
-import { AuxBoxManager, detectWebMidi } from "@onsong/auxbox-web";
+import { AuxBoxManager, detectWebMidi } from "@onsongllc/auxbox-web";
 
 // 1. Check the browser can do Web MIDI (otherwise show cap.message).
 const cap = detectWebMidi();
@@ -74,7 +74,7 @@ await box.setEvents(true);
 ## Footswitch mode and mapping
 
 ```ts
-import { FootswitchMode } from "@onsong/auxbox-web";
+import { FootswitchMode } from "@onsongllc/auxbox-web";
 
 await box.setFootswitchMode(FootswitchMode.Keyboard); // Keyboard | Midi | SysEx (App Direct)
 
@@ -107,7 +107,7 @@ the mode actually changes; the gain calls apply immediately.
 ## Firmware update
 
 ```ts
-import { fetchCatalog, fetchFirmwareImage } from "@onsong/auxbox-web";
+import { fetchCatalog, fetchFirmwareImage } from "@onsongllc/auxbox-web";
 
 if (box.supports("update")) {
   // From the OnSong catalog…
@@ -134,7 +134,7 @@ await box.factoryReset(); // restores output, input, footswitch mode + mapping t
 ## React
 
 ```tsx
-import { useAuxBox, useFootswitch, useAuxBoxSettings } from "@onsong/auxbox-web/react";
+import { useAuxBox, useFootswitch, useAuxBoxSettings } from "@onsongllc/auxbox-web/react";
 
 function Panel({ manager }) {
   const { device } = useAuxBox(manager);          // connect + hot-plug
@@ -149,7 +149,7 @@ function Panel({ manager }) {
 A mock AuxBox implements the same wire behaviour, so demos and tests run with no device:
 
 ```ts
-import { installMockAuxBox } from "@onsong/auxbox-web/mock";
+import { installMockAuxBox } from "@onsongllc/auxbox-web/mock";
 
 installMockAuxBox();            // makes navigator.requestMIDIAccess return a fake AuxBox
 const manager = new AuxBoxManager();
