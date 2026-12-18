@@ -1,6 +1,6 @@
 # @onsongllc/auxbox-web
 
-Web MIDI SDK for the OnSong® AuxBox (ESP32-S3 USB audio interface with two footswitches).
+Web MIDI SDK for the OnSong® AuxBox (USB audio interface with two footswitches).
 Find a connected AuxBox, read and change its settings, receive footswitch presses, and update
 its firmware — all from the browser. Mirrors the native [AuxBoxKit](https://github.com/OnSongLLC/AuxBoxKit)
 API for Apple and Android.
