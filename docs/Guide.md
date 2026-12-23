@@ -32,7 +32,7 @@ system's own support for USB, with no SDK needed:
 
 | Feature | How your app sees it |
 |---|---|
-| Audio | A standard USB audio device. Output is two channels (left and right XLR). The instrument input is one or two channels, depending on `inputMode` (firmware 2.0+; one channel before). |
+| Audio | A standard USB audio device. Output is two channels (left and right XLR). The instrument input is one or two channels, depending on `inputMode` (firmware 2.1+; one channel before). |
 | HDMI | An external display: a connected `UIScreen` / external display scene on iOS, a `Display` on Android. |
 | USB-A devices | Each one appears as its own device. A MIDI keyboard shows up in CoreMIDI or `android.media.midi` under its own name, not as the AuxBox. |
 | Charging | Nothing to do. |
@@ -58,6 +58,7 @@ with `left`, `right` or `both`. If a user changes the mode, your app keeps worki
 |---|---|
 | 1.5–1.7 | Settings on a Mac, and on Android with USB permission. |
 | **2.0** | Settings on every platform, including iPhone and iPad; SysEx mode; switch events; the both-switch wait; firmware updates from the app; the stored hardware revision. |
+| **2.1** | Input modes, with a second input channel and gain; scenarios; a reset that keeps them. |
 
 Check what a unit can do with `device.supports("<capability>")`, rather than comparing version numbers.
 
@@ -66,7 +67,7 @@ Check what a unit can do with `device.supports("<capability>")`, rather than com
 Each unit has a 16-character USB serial such as `A1B2C3D4E5F6V200`:
 
 - **The first 12 characters are the unit's `identity`:** a hardware ID that never changes.
-- The last 4 characters name the firmware (`V200` = 2.0), so they change when it's updated.
+- The last 4 characters name the firmware (`V200` = 2.0, `V201` = 2.1), so they change when it's updated.
 
 **Store anything per unit under `identity`, never under the serial.**
 
@@ -80,7 +81,7 @@ In Xcode, choose **File → Add Package Dependencies…**, enter `https://github
 **AuxBoxKit** product to your app target. In a `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/OnSongLLC/AuxBoxKit", from: "1.2.0")
+.package(url: "https://github.com/OnSongLLC/AuxBoxKit", from: "1.6.2")
 ```
 
 - **Platforms:** iOS / iPadOS 14, Mac Catalyst 14, macOS 11.
@@ -106,7 +107,7 @@ dependencyResolutionManagement {
 }
 
 // app/build.gradle.kts
-dependencies { implementation("com.onsongapp:auxboxkit:1.2.0") }
+dependencies { implementation("com.onsongapp:auxboxkit:1.6.2") }
 ```
 
 - **Requirements:** minSdk 26. No third-party dependencies: `android.media.midi`, `android.hardware.usb` and `org.json`.
@@ -245,9 +246,9 @@ Settings are key-value pairs. The keys are in `AuxBoxSetting`:
 | `outputLevel` | `Double`, dBu | The outputs' level. Setting it selects `custom`. |
 | `input` | `String`: an option id | The input's gain preset (the jack's tip): `hot` (−6 dB), `line` (0 dB, default), `passive` (+6 dB), `mic` (+27 dB), `custom` |
 | `inputGain` | `Double`, dB | The input's gain, −20 to +40 in 0.5 dB steps. Setting it selects `custom`. |
-| `input2` | `String`: an option id | The ring input's gain preset, like `input` (firmware 2.0+; used by split mode). |
-| `inputGain2` | `Double`, dB | The ring input's gain. Setting it selects `custom` (2.0+). |
-| `inputMode` | `String`: an option id | How the jack's two conductors reach the host: `mono-tip`, `mono-ring`, `mono-sum`, `stereo`, `split` (2.0+). Changing it restarts the AuxBox. |
+| `input2` | `String`: an option id | The ring input's gain preset, like `input` (firmware 2.1+; used by split mode). |
+| `inputGain2` | `Double`, dB | The ring input's gain. Setting it selects `custom` (2.1+). |
+| `inputMode` | `String`: an option id | How the jack's two conductors reach the host: `balanced` (shown as Mono), `stereo`, `split`, `mono-tip`, `mono-ring`, `mono-sum` (2.1+). Changing it restarts the AuxBox. |
 | `footswitchMode` | `String` | `sysex` (default), `midi` or `hid`. Changing it restarts the AuxBox. |
 | `midiChannel` | `Int`, 1–16 | MIDI mode's channel. Setting it selects MIDI mode. |
 | `midiControllers` | `[Int]`, `[left, right, both]` | MIDI mode's controller numbers. Setting them selects MIDI mode. |
@@ -324,6 +325,7 @@ Changing **`footswitchMode`** (including setting `midiChannel`, `midiControllers
 and comes back a second or two later — `inputMode` with a new input-channel count, so re-read the audio device.
 
 - `resetToFactoryDefaults` also restarts when the AuxBox wasn't already in SysEx mode. Its completion says so.
+- `loadScenario` restarts it only when the scenario uses another footswitch or input mode. Its completion says so.
 - Watch `didChangeDevicesNotification` for the unit to come back (same `identity`, `isConnected == true`).
 - Levels, gain, controllers and keys within the current mode never restart it.
 
@@ -331,10 +333,46 @@ and comes back a second or two later — `inputMode` with a new input-channel co
 
 | Call | Does |
 |---|---|
-| `resetToFactoryDefaults { restarting, error in … }` | Restores every setting. |
+| `resetToFactoryDefaults { restarting, error in … }` | Restores every setting and, on 2.1, erases every saved scenario: the unit is clean to hand on. |
+| `resetCurrentSettings { restarting, error in … }` | Restores every setting but keeps the saved scenarios (2.1). A loaded scenario stays loaded, with unsaved changes. |
 | `isListeningForButtons` | Every press arrives as an event, whatever the mode (see [below](#press-the-switch-you-want-to-set-up)). |
 | `refresh()` | Reads the unit and its settings again. |
 | `updateFirmware(_:progress:completion:)` | Installs firmware (see [below](#firmware-updates-18-and-later)). |
+
+### Scenarios (2.1 and later)
+
+A scenario is a named copy of all the settings above — input mode and gains, output level, footswitch, the
+both-switch wait — saved on the AuxBox itself, so a player can keep one per room or rig ("Pub", "Church") and switch
+between them from any app. There is always a live set of settings; scenarios are optional saved copies of it. Up to
+8 (`AuxBoxDevice.maximumScenarios`), names up to 24 bytes. Check `supports("scenario")` first.
+
+```swift
+for scenario in device.scenarios {                       // slot order; read on connecting
+    print(scenario.name, scenario.id == device.currentScenario?.id ? "(loaded)" : "")
+}
+if device.hasUnsavedScenarioChanges { /* badge "Unsaved changes"; offer Save and Save As */ }
+
+device.saveScenario(named: "Church") { scenario, error in … }   // Save As: a new one, which becomes current
+device.saveCurrentScenario { error in … }                         // Save: over the current one, keeping its name
+device.loadScenario(scenario.id) { restarting, error in … }       // replaces the settings; may restart
+device.renameScenario(scenario.id, to: "Big Room") { error in … }
+device.deleteScenario(scenario.id) { error in … }                 // the settings stay; none is current after
+```
+
+- **`currentScenario`** is the one the settings were loaded from or saved as; nil when none is (never chosen, deleted,
+  or after a factory reset).
+- **`hasUnsavedScenarioChanges`** turns on when a setting changes after loading or saving, from any app. A change made
+  with the computer's own volume slider shows after `refresh()`.
+- **Errors** arrive as device errors: `full` (all 8 used: delete one first), `bad_state` (`saveCurrentScenario` with
+  none current: use Save As), `bad_value` (no such scenario, or the name is too long).
+- **Changes** post `AuxBoxDevice.didChangeNotification` (Android: `onDeviceChanged`) like settings do; read the
+  properties again then.
+- **Suggested UI:** a scenario picker, a manage sheet (Save, Save As, Rename, Delete), an "unsaved changes" mark, and
+  two reset actions: "Reset Settings" (keeps the scenarios) and "Factory Reset" (erases them too), each with a confirmation.
+
+On Android the same calls are extensions on `AuxBoxDevice`: `scenarios`, `currentScenario`,
+`hasUnsavedScenarioChanges`, `saveScenario(name)`, `saveCurrentScenario()`, `loadScenario(id)`,
+`renameScenario(id, name)`, `deleteScenario(id)`, `resetCurrentSettings()`; `AuxBoxScenario.MAXIMUM` is the limit.
 
 ### Objective-C
 

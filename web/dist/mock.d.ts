@@ -1,4 +1,4 @@
-import { A as AuxBoxButtonId } from './types-DB6jHBly.js';
+import { A as AuxBoxButtonId } from './types-CjtkevJQ.js';
 
 interface MockAuxBoxOptions {
     /** 12-hex chip id + firmware suffix; defaults to a stable mock serial. */

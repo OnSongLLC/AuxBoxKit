@@ -1,17 +1,27 @@
 {
   "name": "@onsongllc/auxbox-web",
-  "version": "1.4.1",
+  "version": "1.6.2",
   "description": "Web MIDI SDK for the OnSong AuxBox: find it, read and change its settings, get footswitch presses, and update its firmware.",
   "type": "module",
   "license": "SEE LICENSE IN LICENSE.md",
-  "publishConfig": { "access": "public" },
-  "repository": { "type": "git", "url": "https://github.com/OnSongLLC/AuxBoxKit.git", "directory": "web" },
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/OnSongLLC/AuxBoxKit.git",
+    "directory": "web"
+  },
   "homepage": "https://github.com/OnSongLLC/AuxBoxKit/tree/main/web",
   "sideEffects": false,
   "main": "./dist/index.js",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
-  "files": ["dist", "!dist/internal", "!dist/**/*.map"],
+  "files": [
+    "dist",
+    "!dist/internal",
+    "!dist/**/*.map"
+  ],
   "scripts": {
     "dev": "vite",
     "build": "npm run build:lib && npm run build:demo",
@@ -51,6 +61,8 @@
     "react": ">=18"
   },
   "peerDependenciesMeta": {
-    "react": { "optional": true }
+    "react": {
+      "optional": true
+    }
   }
 }

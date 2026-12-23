@@ -86,7 +86,7 @@ await box.setFootswitchCC([80, 82, 81], 1);           // MIDI mode (cc[], channe
 Changing the mode changes the USB layout, so the unit restarts and reconnects a moment later;
 key/CC changes apply immediately.
 
-## Input channels (firmware 2.0+)
+## Input channels (firmware 2.1+)
 
 The input jack's two conductors (tip and ring) can reach the host in several ways. Build a picker
 from the choices — each carries `channels` (USB capture channels) and `sliders` (how many input
@@ -103,6 +103,28 @@ await box.setInput2("line");
 
 Like the footswitch mode, `setInputMode` restarts the unit (the reply carries `restart:true`) when
 the mode actually changes; the gain calls apply immediately.
+
+## Scenarios (firmware 2.1+)
+
+A scenario is a named copy of all the settings (input mode and gains, output level, footswitch,
+both-switch wait) saved on the AuxBox itself — one per room or rig. Up to 8, names up to 24 bytes.
+
+```ts
+if (box.supports("scenario")) {
+  const { scenarios, current, dirty } = await box.getScenarios();
+  // dirty: settings changed since the loaded one was loaded or saved — offer Save / Save As
+
+  const church = await box.saveScenario("Church");     // Save As: a new one, now loaded
+  await box.saveCurrentScenario();                      // Save: over the loaded one, keeping its name
+  const { restart } = await box.loadScenario(church.id); // replaces the settings
+  await box.renameScenario(church.id, "Big Room");
+  await box.deleteScenario(church.id);                  // the settings stay; none is loaded after
+}
+```
+
+`loadScenario` restarts the unit only when the scenario uses another input or footswitch mode
+(`restart: true`, as for `setInputMode`). Failures reject with an `AuxBoxError` of kind `"device"`:
+code `full` (all 8 used), `bad_state` (Save with none loaded), or `bad_value`.
 
 ## Firmware update
 
@@ -128,7 +150,8 @@ interrupted update leaves the current firmware running.
 ## Factory reset
 
 ```ts
-await box.factoryReset(); // restores output, input, footswitch mode + mapping to defaults
+await box.factoryReset();         // restores output, input, footswitch mode + mapping; on 2.1 also erases the scenarios
+await box.resetCurrentSettings(); // the same defaults, but keeps the saved scenarios; a loaded one stays loaded, edited (2.1+)
 ```
 
 ## React

@@ -30,9 +30,32 @@ interface AuxBoxSwitchEvent {
 }
 /**
  * How the input jack's two conductors (tip, ring) reach the host (firmware 2.0+):
- * one of the three monos, true stereo, or split (per-channel gain).
+ * one of the four monos (including balanced, the (tip - ring) differential), true
+ * stereo, or split (per-channel gain).
  */
-type InputModeId = "mono-tip" | "mono-ring" | "mono-sum" | "stereo" | "split";
+type InputModeId = "mono-tip" | "mono-ring" | "mono-sum" | "balanced" | "stereo" | "split";
+/**
+ * A saved scenario (firmware 2.0+): a named snapshot of the AuxBox's settings (input mode and
+ * gains, output level, footswitch and the both-switch wait), kept on the AuxBox itself.
+ */
+interface AuxBoxScenario {
+    /** Its slot, "0" through "7". Stable: saving or deleting others never changes it. */
+    id: string;
+    /** Its name, ready to show (up to 24 bytes of UTF-8). */
+    name: string;
+}
+/** The saved scenarios and which one the current settings came from (`list scenario`). */
+interface AuxBoxScenarioList {
+    /** In slot order. */
+    scenarios: AuxBoxScenario[];
+    /** The loaded scenario's id, or null when none is (none chosen yet, deleted, or after a reset). */
+    current: string | null;
+    /**
+     * The settings changed since the loaded scenario was loaded or saved: offer Save and Save As.
+     * Always false when none is loaded.
+     */
+    dirty: boolean;
+}
 /** One option in a settings list (output/input/input2/input-mode/footswitch). */
 interface AuxBoxOption {
     id: string;
@@ -42,6 +65,9 @@ interface AuxBoxOption {
     channels?: number;
     /** input-mode options only: input-volume sliders the host should show (1 or 2). */
     sliders?: number;
+    /** input-mode options only: true for the balanced (differential) mono mode, which cancels
+     * common-mode noise from a balanced source. An app can badge it or present it as the default "Mono". */
+    balanced?: boolean;
     [extra: string]: unknown;
 }
 /** One assignable keyboard key for a footswitch (Keyboard mode). */
@@ -66,4 +92,4 @@ interface FootswitchConfig {
     cc: number[];
 }
 
-export { type AuxBoxButtonId as A, FootswitchMode as F, type InputModeId as I, type AuxBoxSwitchEvent as a, type AuxBoxOption as b, type AuxBoxHello as c, type FootswitchConfig as d, type FootswitchKeyChoice as e, type FootswitchModeId as f, footswitchModeFromId as g, footswitchModeId as h, footswitchModeLabel as i };
+export { type AuxBoxButtonId as A, FootswitchMode as F, type InputModeId as I, type AuxBoxSwitchEvent as a, type AuxBoxOption as b, type AuxBoxHello as c, type AuxBoxScenario as d, type AuxBoxScenarioList as e, type FootswitchConfig as f, type FootswitchKeyChoice as g, type FootswitchModeId as h, footswitchModeFromId as i, footswitchModeId as j, footswitchModeLabel as k };

@@ -18,7 +18,7 @@ Dependencies…** and enter:
 https://github.com/OnSongLLC/AuxBoxKit
 ```
 
-Or, in a `Package.swift`: `.package(url: "https://github.com/OnSongLLC/AuxBoxKit", from: "1.2.0")`.
+Or, in a `Package.swift`: `.package(url: "https://github.com/OnSongLLC/AuxBoxKit", from: "1.6.2")`.
 
 **Android (Maven).**
 
@@ -27,7 +27,7 @@ Or, in a `Package.swift`: `.package(url: "https://github.com/OnSongLLC/AuxBoxKit
 maven("https://raw.githubusercontent.com/OnSongLLC/AuxBoxKit/main/maven")
 
 // app/build.gradle.kts
-implementation("com.onsongapp:auxboxkit:1.2.0")
+implementation("com.onsongapp:auxboxkit:1.6.2")
 ```
 
 ## A first look (Swift)

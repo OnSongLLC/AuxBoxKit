@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>com.onsongapp</groupId>
+  <artifactId>auxboxkit</artifactId>
+  <version>1.6.2</version>
+  <packaging>aar</packaging>
+  <name>AuxBoxKit</name>
+  <description>Find the OnSong AuxBox, read and change its settings, and get its footswitch presses.</description>
+  <url>https://github.com/OnSongLLC/AuxBoxKit</url>
+</project>

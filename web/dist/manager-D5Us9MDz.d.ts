@@ -1,4 +1,4 @@
-import { a as AuxBoxSwitchEvent, F as FootswitchMode, c as AuxBoxHello, b as AuxBoxOption, I as InputModeId, d as FootswitchConfig } from './types-DB6jHBly.js';
+import { a as AuxBoxSwitchEvent, F as FootswitchMode, c as AuxBoxHello, b as AuxBoxOption, I as InputModeId, e as AuxBoxScenarioList, d as AuxBoxScenario, f as FootswitchConfig } from './types-CjtkevJQ.js';
 
 type SwitchEventListener = (event: AuxBoxSwitchEvent) => void;
 
@@ -40,18 +40,18 @@ declare class AuxBoxDevice {
     setInput(id: string, extra?: Record<string, unknown>): Promise<Record<string, unknown>>;
     /**
      * Read the ring input's gain (`list input2`), the jack's second conductor. Only
-     * meaningful in split mode, and only on firmware that advertises "input2" (2.0+).
+     * meaningful in split mode, and only on firmware that advertises "input2" (2.1+).
      */
     getInput2(): Promise<AuxBoxOption | undefined>;
-    /** Set the ring input's gain by id (preset id, or "custom" with `db`). Firmware 2.0+. */
+    /** Set the ring input's gain by id (preset id, or "custom" with `db`). Firmware 2.1+. */
     setInput2(id: string, extra?: Record<string, unknown>): Promise<Record<string, unknown>>;
     /**
      * Every input-mode choice (`list input-mode`): how the jack's tip and ring reach the host.
      * Each option carries `channels` (1 or 2 USB capture channels) and `sliders` (how many
-     * input-volume sliders to show), so a host can lay out its mixer. Firmware 2.0+.
+     * input-volume sliders to show), so a host can lay out its mixer. Firmware 2.1+.
      */
     getInputModes(): Promise<AuxBoxOption[]>;
-    /** Read the current input mode (`list input-mode`). Firmware 2.0+. */
+    /** Read the current input mode (`list input-mode`). Firmware 2.1+. */
     getInputMode(): Promise<AuxBoxOption | undefined>;
     /**
      * Set the input mode by id. The USB channel layout changes with the mode, so the unit
@@ -73,9 +73,42 @@ declare class AuxBoxDevice {
      * hardware revision is kept in its own namespace). Defaults put the footswitch back to
      * App Direct (`sysex`); if it wasn't already there the USB layout changes, so the reply
      * carries `restart:true` and the unit reboots and reconnects a moment later. Mirrors the
-     * firmware `reset` command.
+     * firmware `reset` command. On firmware with scenarios this also erases every saved scenario,
+     * leaving the unit clean to hand on; `resetCurrentSettings()` keeps them.
      */
     factoryReset(): Promise<Record<string, unknown>>;
+    /**
+     * Restore the default settings like `factoryReset()`, but keep every saved scenario so one can
+     * be loaded again afterwards (`{"cmd":"reset","scope":"working"}`). Firmware 2.1+.
+     */
+    resetCurrentSettings(): Promise<Record<string, unknown>>;
+    /** The most scenarios an AuxBox keeps. */
+    static readonly MAX_SCENARIOS = 8;
+    /** The saved scenarios, which is loaded, and whether the settings changed since (`list scenario`). */
+    getScenarios(): Promise<AuxBoxScenarioList>;
+    /**
+     * Load a saved scenario: its settings replace the current ones. When it uses another input or
+     * footswitch mode the unit restarts (`restart: true`) and reconnects a second or two later;
+     * re-read the settings after it comes back, as for `setInputMode`.
+     */
+    loadScenario(id: string): Promise<{
+        scenario: AuxBoxScenario;
+        restart: boolean;
+    }>;
+    /**
+     * Save the current settings as a new scenario, which becomes the loaded one. An empty name
+     * becomes "Scenario N". Rejects with the device error "full" once MAX_SCENARIOS are saved.
+     */
+    saveScenario(name: string): Promise<AuxBoxScenario>;
+    /**
+     * Save the current settings over the loaded scenario, keeping its name. Rejects with the device
+     * error "bad_state" when none is loaded: use `saveScenario(name)`.
+     */
+    saveCurrentScenario(): Promise<AuxBoxScenario>;
+    /** Rename a saved scenario. An empty name becomes "Scenario N". */
+    renameScenario(id: string, name: string): Promise<AuxBoxScenario>;
+    /** Delete a saved scenario. The current settings stay; if it was the loaded one, none is. */
+    deleteScenario(id: string): Promise<void>;
     /**
      * Read what each pedal sends: the current mode, the Keyboard-mode key per pedal with the
      * assignable choices, and the MIDI-mode channel + CC per pedal. Pedal order is
